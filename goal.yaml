@@ -21,6 +21,7 @@ project:
 versioning:
   strategy: semver
   files:
+  - VERSION
   - pyproject.toml:version
   - sdk/js/package.json:version
   bump_rules:
