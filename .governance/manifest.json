@@ -41,7 +41,9 @@
           "lib/**",
           "packages/**",
           "test/**",
-          "tests/**"
+          "tests/**",
+          "urirun_contract/**",
+          "ci/**"
         ]
       },
       "governance": {
