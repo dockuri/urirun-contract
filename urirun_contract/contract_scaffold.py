@@ -12,6 +12,7 @@ nie gotowy kontrakt. `scaffold_gaps()` mówi, czego brakuje.
 """
 from __future__ import annotations
 
+import ast
 import re
 from typing import Any
 
@@ -28,6 +29,34 @@ def discover_routes(py_source: str) -> list[str]:
     for m in _HANDLER_RE.finditer(py_source):
         seen.setdefault(m.group(1), None)
     return list(seen)
+
+
+def discover_labels(py_source: str) -> dict[str, str]:
+    """Trasa → opis z ``meta={"label": "..."}`` dekoratora ``@conn.handler/command/query``. Kod jest czytany
+    (``ast``), nigdy uruchamiany; opis wyliczany i szablonowe ``TODO`` z codegen są pomijane."""
+    try:
+        tree = ast.parse(py_source)
+    except (SyntaxError, ValueError):
+        return {}
+    found: dict[str, str] = {}
+    for node in ast.walk(tree):
+        for call in getattr(node, "decorator_list", ()):
+            if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                    and call.func.attr in ("handler", "command", "query") and call.args):
+                continue
+            meta = next((k.value for k in call.keywords if k.arg == "meta"), None)
+            if not isinstance(meta, ast.Dict):
+                continue
+            label = next((v for k, v in zip(meta.keys, meta.values)
+                          if isinstance(k, ast.Constant) and k.value == "label"), None)
+            route = call.args[0]
+            if not (isinstance(route, ast.Constant) and isinstance(route.value, str)
+                    and isinstance(label, ast.Constant) and isinstance(label.value, str)):
+                continue
+            text = " ".join(label.value.split())
+            if text and not text.startswith("TODO"):
+                found.setdefault(route_key(route.value), text)
+    return found
 
 
 def _token_of(value: Any) -> str:
@@ -94,9 +123,12 @@ def _infer_inp(examples: list[dict]) -> dict:
 
 
 def contracts_from_routes(routes: list[str],
-                          examples_by_route: "dict[str, list[dict]] | None" = None) -> dict:
-    """Lista tras (z manifestu albo dekoratorów) → szkielet neutralnego `contracts.json`."""
+                          examples_by_route: "dict[str, list[dict]] | None" = None,
+                          labels: "dict[str, str] | None" = None) -> dict:
+    """Lista tras (z manifestu albo dekoratorów) → szkielet neutralnego `contracts.json`.
+    ``labels`` (z ``discover_labels``) dodaje trasie `label`: opis do wyszukiwania, nie uprawnienie."""
     examples_by_route = examples_by_route or {}
+    labels = labels or {}
     contracts: dict[str, dict] = {}
     for uri in routes:
         rk = route_key(uri)
@@ -110,6 +142,8 @@ def contracts_from_routes(routes: list[str],
             "errors": [],
             "examples": [{"payload": ex.get("payload", {})} for ex in exs],
         }
+        if rk in labels:
+            contracts[rk]["label"] = labels[rk]
     return {"contracts": contracts, "wires": []}
 
 
