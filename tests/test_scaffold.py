@@ -6,9 +6,10 @@ Kluczowy dowód: wygenerowany szkielet KONFORMUJE (przez kernel `conform`) — j
 punktem zaczepienia do edycji, nie śmieciem. `scaffold_gaps` mówi, co człowiek ma dopisać.
 """
 from urirun_contract import Contract, conform
+from urirun_contract.gate import validate_doc
 from urirun_contract.contract_scaffold import (
     contracts_from_bindings, contracts_from_manifest, contracts_from_routes,
-    discover_routes, effect_of, route_key, routes_from_bindings, scaffold_gaps,
+    discover_labels, discover_routes, effect_of, route_key, routes_from_bindings, scaffold_gaps,
 )
 
 
@@ -38,6 +39,32 @@ def test_route_key_strips_scheme_but_not_bare():
 def test_effect_from_verb():
     assert effect_of("message/command/send") == "command"
     assert effect_of("inbox/query/list") == "query"
+
+
+def test_discover_labels_reads_literals_only():
+    src = (
+        '@conn.handler("photo/query/analyze", isolated=True, meta={"label": "Read  a photo", "cliAlias": alias()})\n'
+        'def a(): ...\n'
+        '@conn.command("hash://host/x/command/y", meta={"label": "Do y"})\n'
+        'async def b(): ...\n'
+        '@conn.query("c/query/d", meta={"label": NAME})\n'
+        'def c(): ...\n'
+        '@conn.query("e/query/f", meta={"label": "TODO: e/query/f"})\n'
+        'def d(): ...\n'
+        '@conn.query("g/query/h")\n'
+        'def e(): ...\n'
+        '@other("i/query/j", meta={"label": "Not a route"})\n'
+        'def f(): ...\n'
+    )
+    assert discover_labels(src) == {"photo/query/analyze": "Read a photo", "x/command/y": "Do y"}
+    assert discover_labels("def (") == {}
+
+
+def test_label_goes_to_its_route_and_conforms():
+    doc = contracts_from_routes(["hash://host/a/query/b", "c/query/d"], labels={"a/query/b": "Read b"})
+    assert doc["contracts"]["a/query/b"]["label"] == "Read b"
+    assert "label" not in doc["contracts"]["c/query/d"]
+    assert validate_doc(doc) == validate_doc(contracts_from_routes(["a/query/b", "c/query/d"]))
 
 
 # ── budowa szkieletu ─────────────────────────────────────────────────────────

@@ -23,7 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from urirun_contract.contract_scaffold import (  # noqa: E402
-    contracts_from_manifest, contracts_from_routes, discover_routes, route_key, scaffold_gaps,
+    contracts_from_manifest, contracts_from_routes, discover_labels, discover_routes, route_key, scaffold_gaps,
 )
 
 _SKIP = ("/venv/", "/.git/", "/__pycache__/", "/node_modules/")
@@ -33,12 +33,16 @@ def _doc_from_dir(conn_dir: str) -> dict:
     """Trasy z dekoratorów handlerów (wszystkie *.py) + manifestu."""
     routes: dict[str, None] = {}
     examples_by_route: dict[str, list] = {}
+    labels: dict[str, str] = {}
     for py in glob.glob(os.path.join(conn_dir, "**", "*.py"), recursive=True):
         if any(s in py for s in _SKIP):
             continue
         try:
-            for r in discover_routes(open(py, encoding="utf-8", errors="ignore").read()):
+            source = open(py, encoding="utf-8", errors="ignore").read()
+            for r in discover_routes(source):
                 routes.setdefault(r, None)
+            for r, label in discover_labels(source).items():
+                labels.setdefault(r, label)
         except OSError:
             pass
     mani = os.path.join(conn_dir, "connector.manifest.json")
@@ -49,7 +53,7 @@ def _doc_from_dir(conn_dir: str) -> dict:
         for ex in m.get("examples", []):
             if ex.get("uri"):
                 examples_by_route.setdefault(route_key(ex["uri"]), []).append(ex)
-    return contracts_from_routes(list(routes), examples_by_route)
+    return contracts_from_routes(list(routes), examples_by_route, labels)
 
 
 def main(argv: list[str]) -> int:
