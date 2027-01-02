@@ -105,7 +105,9 @@ def main(argv=None) -> int:
     module_path = args[0]
     out_dir = args[1] if len(args) > 1 else "."
     contracts, wires = _load(module_path)
-    written = write_artifacts(contracts, wires, out_dir)
+    # Descriptors go first: a broken reference stops the export before any file is written.
+    written = write_descriptors(contracts, out_dir=out_dir)
+    written += write_artifacts(contracts, wires, out_dir)
     print(f"wrote {len(written)} artifacts from {module_path} "
           f"({len(contracts)} routes, {len(wires)} wires):")
     for p in written:

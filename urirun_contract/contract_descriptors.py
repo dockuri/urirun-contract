@@ -86,11 +86,16 @@ def descriptor_document(contracts: dict, labels: "dict[str, str] | None" = None)
 
 def write_descriptors(contracts: dict, labels: "dict[str, str] | None" = None,
                       out_dir: str = ".") -> list[str]:
-    """Write ``operations.json`` (descriptors only); existing contract exports are untouched."""
+    """Write ``operations.json`` (descriptors only); existing contract exports are untouched.
+
+    Nothing is written when a descriptor references an operation that is not published.
+    """
+    document = descriptor_document(contracts, labels)
+    assert_references_resolve(document["descriptors"])
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "operations.json")
     with open(path, "w", encoding="utf-8") as fh:
-        json.dump(descriptor_document(contracts, labels), fh, indent=2, ensure_ascii=False)
+        json.dump(document, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
     return [path]
 
@@ -187,13 +192,17 @@ def _validate_schema(node: Any, value: Any, where: str) -> None:
     if node.get("type") == "object":
         if not isinstance(value, dict):
             raise ValueError(f"{where}: expected object, got {type(value).__name__}")
-        properties = node.get("properties", {})
+        if "properties" not in node:
+            return  # the free-form "obj" token declares no keys
+        properties = node["properties"]
+        unknown = sorted(str(key) for key in value if key not in properties)
+        if unknown:
+            raise ValueError(f"{where}: unknown argument(s): {', '.join(unknown)}")
         for required in node.get("required", []):
             if required not in value:
                 raise ValueError(f"{where}: missing required key {required!r}")
         for key, item in value.items():
-            if key in properties:
-                _validate_schema(properties[key], item, f"{where}.{key}")
+            _validate_schema(properties[key], item, f"{where}.{key}")
         return
     if node.get("type") == "array":
         if not isinstance(value, list):
@@ -208,14 +217,13 @@ def _validate_schema(node: Any, value: Any, where: str) -> None:
 
 
 def validate_arguments(descriptor: dict, arguments: dict) -> dict:
-    """Validate arguments against a descriptor input; an unknown argument is rejected."""
+    """Validate arguments against a descriptor input.
+
+    An unknown argument is rejected at every level, except inside a free-form ``obj``.
+    """
     if not isinstance(arguments, dict):
         raise TypeError("arguments must be a mapping")
     uri = descriptor.get("uri", "operation")
-    schema = descriptor.get("input", {})
-    properties = schema.get("properties", {})
-    unknown = sorted(key for key in arguments if key not in properties)
-    if unknown:
-        raise ValueError(f"{uri}: unknown argument(s): {', '.join(unknown)}")
+    schema = descriptor.get("input", {"type": "object", "properties": {}})
     _validate_schema(schema, arguments, uri)
     return arguments
