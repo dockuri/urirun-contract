@@ -22,6 +22,7 @@ KERNEL_MODULES = [
     "urirun_contract.contract_compat",
     "urirun_contract.contract_scaffold",
     "urirun_contract.contract_export",
+    "urirun_contract.contract_descriptors",
     "urirun_contract.contract_typescript",
     "urirun_contract.check_single_source",
 ]

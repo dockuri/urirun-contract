@@ -11,6 +11,18 @@ import importlib
 import json
 import os
 
+from urirun_contract.contract_descriptors import (
+    assert_references_resolve,
+    canonical_uri,
+    content_digest,
+    descriptor_document,
+    operation_descriptor,
+    operation_descriptors,
+    references,
+    unresolved_references,
+    validate_arguments,
+    write_descriptors,
+)
 from urirun_contract.contract_jsonschema import to_json_schema
 from urirun_contract.contract_typescript import to_typescript
 
