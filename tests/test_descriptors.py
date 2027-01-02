@@ -146,3 +146,39 @@ def test_descriptor_grants_no_execution_authority_and_exports_remain_unchanged()
     schema = schema_document(CONTRACTS)
     assert set(schema) == {"$schema", "title", "source", "routes"}
     assert "descriptors" not in schema
+
+
+def _refusal(call, *args):
+    try:
+        call(*args)
+    except ValueError as exc:
+        return str(exc)
+    raise AssertionError("the call was accepted")
+
+
+def test_broken_reference_is_not_published(tmp_path):
+    broken = {"db/command/put": Contract(
+        effect="command", reversible=True, inverse_route="db/command/missing",
+    )}
+    assert "db/command/missing" in _refusal(write_descriptors, broken, None, str(tmp_path / "out"))
+    assert not (tmp_path / "out").exists()
+
+
+def test_unknown_arguments_are_rejected_at_every_level():
+    descriptor = operation_descriptor("db/query/find", Contract(effect="query", inp={
+        "where": {"id": "str"}, "sort": [{"by": "str"}], "extra": "?obj",
+    }))
+    valid = {"where": {"id": "u1"}, "sort": [{"by": "id"}], "extra": {"anything": {"goes": 1}}}
+    assert validate_arguments(descriptor, valid) == valid
+    in_object = _refusal(validate_arguments, descriptor, {**valid, "where": {"id": "u1", "x": 1}})
+    assert "db/query/find.where: unknown argument(s): x" in in_object
+    in_list = _refusal(validate_arguments, descriptor, {**valid, "sort": [{"by": "id", "y": 1}]})
+    assert "db/query/find.sort[0]: unknown argument(s): y" in in_list
+
+
+def test_alternative_inputs_accept_only_their_own_arguments():
+    descriptor = operation_descriptor("db/query/one", Contract(effect="query", inp={
+        "oneOf": [{"id": "str"}, {"name": "str"}],
+    }))
+    assert validate_arguments(descriptor, {"name": "a"}) == {"name": "a"}
+    assert "unknown argument(s): z" in _refusal(validate_arguments, descriptor, {"id": "1", "z": 1})

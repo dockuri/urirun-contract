@@ -1,5 +1,12 @@
+import json
+import sys
+from types import SimpleNamespace
+
+import pytest
+
 from urirun_contract import Contract, Wire
-from urirun_contract.contract_export import neutral_document, schema_document, write_artifacts
+from urirun_contract.contract_descriptors import operation_descriptors
+from urirun_contract.contract_export import main, neutral_document, schema_document, write_artifacts
 from urirun_contract.contract_typescript import to_typescript
 
 
@@ -70,3 +77,25 @@ def test_write_artifacts(tmp_path):
     names = {p.rsplit("/", 1)[-1] for p in written}
     assert names == {"contracts.json", "contracts.schema.json", "contracts.d.ts"}
     assert (tmp_path / "ts" / "contracts.d.ts").exists()
+
+
+def test_command_also_writes_operation_descriptors(tmp_path, monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "demo_contracts",
+                        SimpleNamespace(CONTRACTS=CONTRACTS, WIRES=WIRES))
+    assert main(["demo_contracts", str(tmp_path / "out")]) == 0
+    assert "wrote 4 artifacts" in capsys.readouterr().out
+    document = json.loads((tmp_path / "out" / "operations.json").read_text(encoding="utf-8"))
+    assert document["descriptors"] == operation_descriptors(CONTRACTS)
+    write_artifacts(CONTRACTS, WIRES, str(tmp_path / "before"))
+    for name in ("contracts.json", "contracts.schema.json", "ts/contracts.d.ts"):
+        assert (tmp_path / "out" / name).read_bytes() == (tmp_path / "before" / name).read_bytes()
+
+
+def test_command_writes_nothing_when_a_reference_is_broken(tmp_path, monkeypatch):
+    broken = {"db/command/put": Contract(
+        effect="command", reversible=True, inverse_route="db/command/missing",
+    )}
+    monkeypatch.setitem(sys.modules, "demo_contracts", SimpleNamespace(CONTRACTS=broken))
+    with pytest.raises(ValueError, match="db/command/missing"):
+        main(["demo_contracts", str(tmp_path / "out")])
+    assert not (tmp_path / "out").exists()

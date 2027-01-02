@@ -1,0 +1,99 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-013",
+  "summary": "Export operation descriptors and refuse broken references",
+  "workstream": "application",
+  "classification": {
+    "kind": "BUG",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-013/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/test_contract_export.py",
+    "tests/test_descriptors.py",
+    "urirun_contract/contract_descriptors.py",
+    "urirun_contract/contract_export.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "461f0147977ae12d64404b52a1e86555863bee98",
+    "targetBranch": "main",
+    "outcome": "The export command publishes operation descriptors, and broken references or unknown nested arguments are refused.",
+    "nonGoals": [
+      "Change the content of the existing exports",
+      "Read labels from connector source code"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 15,
+    "budgets": {
+      "maxImplementationFiles": 4,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Keep the checks in contract_descriptors and call write_descriptors from the existing export command.",
+      "components": [
+        {
+          "name": "contract-descriptors",
+          "paths": [
+            "urirun_contract/contract_descriptors.py",
+            "urirun_contract/contract_export.py"
+          ]
+        },
+        {
+          "name": "contract-tests",
+          "paths": [
+            "tests/test_contract_export.py",
+            "tests/test_descriptors.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "The contract_export command also writes operations.json"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q"
+        ],
+        "evidence": "The export command writes operations.json and the three existing files keep their bytes"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m pytest -q"
+        ],
+        "evidence": "A reference to an operation that is not published stops the export before any file is written"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python3 -m pytest -q"
+        ],
+        "evidence": "Unknown arguments are refused in nested objects, lists and alternatives, and a free-form obj still accepts any key"
+      }
+    ]
+  }
+}
