@@ -1,0 +1,108 @@
+{
+  "schema": "new-project.intent/v3",
+  "ticket": "ticket-012",
+  "summary": "Publish operation descriptors from the existing contracts",
+  "workstream": "application",
+  "classification": {
+    "kind": "FEATURE",
+    "priority": "P2",
+    "origin": "requested"
+  },
+  "allowedPaths": [
+    "project/ticket-012/**",
+    "TODO.md",
+    "project/TICKETS.md",
+    "tests/test_descriptors.py",
+    "tests/test_kernel_imports_smoke.py",
+    "urirun_contract/check_single_source.py",
+    "urirun_contract/contract_descriptors.py",
+    "urirun_contract/contract_export.py"
+  ],
+  "forbiddenPaths": [
+    "project/ticket-*/user-*.md"
+  ],
+  "stacks": [],
+  "dependsOn": [],
+  "conflictsWith": [],
+  "integrationTicket": null,
+  "delivery": {
+    "acceptedBaseSha": "8c01e2dd2c1efcc6e5b04bbcfa650de5836a18f2",
+    "targetBranch": "main",
+    "outcome": "Other programs can read the operations of a connector without a second registry.",
+    "nonGoals": [
+      "Phrases that people use to ask for an operation",
+      "Change the existing exports or the command line"
+    ],
+    "complexity": "S",
+    "estimatedMinutes": 20,
+    "budgets": {
+      "maxImplementationFiles": 5,
+      "maxAffectedComponents": 2,
+      "maxPublicInterfaceChanges": 1,
+      "maxRuntimeDependencies": 0
+    },
+    "architecture": {
+      "status": "accepted",
+      "decision": "Derive descriptors in one new kernel module and re-export it from contract_export.",
+      "components": [
+        {
+          "name": "contract-descriptors",
+          "paths": [
+            "urirun_contract/check_single_source.py",
+            "urirun_contract/contract_descriptors.py",
+            "urirun_contract/contract_export.py"
+          ]
+        },
+        {
+          "name": "contract-tests",
+          "paths": [
+            "tests/test_descriptors.py",
+            "tests/test_kernel_imports_smoke.py"
+          ]
+        }
+      ],
+      "responsibilityChanges": false,
+      "interfaceChanges": [
+        "New module urirun_contract.contract_descriptors and its re-export from contract_export"
+      ],
+      "dataChanges": [],
+      "ui": {
+        "impact": "none",
+        "states": [],
+        "evidence": []
+      },
+      "rollback": "Revert the commit."
+    },
+    "runtimeDependencies": [],
+    "validation": [
+      {
+        "criterion": "AC-01",
+        "commands": [
+          "python3 -m pytest -q"
+        ],
+        "evidence": "The export writes one descriptor for each operation with canonical URI, schemas, effects, label and digest, built only from existing contracts"
+      },
+      {
+        "criterion": "AC-02",
+        "commands": [
+          "python3 -m pytest -q"
+        ],
+        "evidence": "The same contract gives the same digest and a changed schema changes it, and the JSON export equals the Python API"
+      },
+      {
+        "criterion": "AC-03",
+        "commands": [
+          "python3 -m pytest -q"
+        ],
+        "evidence": "References resolve, unknown arguments and two routes with one canonical URI are refused"
+      },
+      {
+        "criterion": "AC-04",
+        "commands": [
+          "python3 -m pytest -q"
+        ],
+        "evidence": "A descriptor contains no authority to execute and the existing exports do not change"
+      }
+    ]
+  }
+}
